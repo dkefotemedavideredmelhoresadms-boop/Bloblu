@@ -1,0 +1,87 @@
+<script>
+    const IDs_VALIDOS = ["YU", "AU", "TU", "PU"];
+    const CORES = { "YU": 0xff0000, "AU": 0x00ff00, "TU": 0x0000ff, "PU": 0xffff00 };
+    let meuId = "YU";
+    let jogoIniciado = false;
+    let jogadoresConectados = {}; // Aqui guardaremos os bonecos dos amigos
+
+    // 1. CONFIGURAÇÃO DA CENA
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050505);
+    scene.fog = new THREE.Fog(0x050505, 1, 20);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // 2. CHÃO SÓLIDO E ILUMINAÇÃO
+    // Chão com textura de grade para dar noção de distância
+    const floorGeo = new THREE.PlaneGeometry(100, 100);
+    const floorMat = new THREE.MeshPhongMaterial({ color: 0x222222 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    const light = new THREE.PointLight(0xffffff, 1.2, 15);
+    scene.add(light);
+    scene.add(new THREE.AmbientLight(0x404040, 0.3));
+
+    // 3. SEU PERSONAGEM (CÁPSULA)
+    const playerGeo = new THREE.CapsuleGeometry(0.4, 0.8, 4, 8);
+    const meuBoneco = new THREE.Mesh(playerGeo, new THREE.MeshPhongMaterial({ color: CORES[meuId] }));
+    meuBoneco.position.y = 0.8; // Altura para não afundar no chão
+    scene.add(meuBoneco);
+
+    // 4. MOVIMENTAÇÃO (Para Celular)
+    let moveForward = false;
+    // Simples sistema de toque: Segurar a tela faz andar
+    window.addEventListener('touchstart', () => { if(jogoIniciado) moveForward = true; });
+    window.addEventListener('touchend', () => { moveForward = false; });
+
+    function mudarPersonagem(dir) {
+        let idx = IDs_VALIDOS.indexOf(meuId);
+        idx = (idx + dir + IDs_VALIDOS.length) % IDs_VALIDOS.length;
+        meuId = IDs_VALIDOS[idx];
+        document.getElementById('my-id-display').innerText = meuId;
+        meuBoneco.material.color.setHex(CORES[meuId]);
+    }
+
+    function iniciarJogo() {
+        jogoIniciado = true;
+        document.getElementById('ui-layer').classList.add('hidden');
+        document.getElementById('game-title').classList.add('hidden');
+        
+        // Posiciona camera atrás do boneco (Terceira Pessoa)
+        camera.position.set(0, 3, 5);
+        camera.lookAt(meuBoneco.position);
+    }
+
+    // 5. LOOP DE RENDERIZAÇÃO
+    function animate() {
+        requestAnimationFrame(animate);
+
+        if (jogoIniciado) {
+            if (moveForward) {
+                // Move o boneco para frente onde ele estiver olhando
+                meuBoneco.translateZ(-0.1);
+            }
+
+            // A câmera segue o boneco suavemente
+            const offset = new THREE.Vector3(0, 2, 4); 
+            const newPos = meuBoneco.position.clone().add(offset);
+            camera.position.lerp(newPos, 0.1);
+            camera.lookAt(meuBoneco.position);
+
+            // A lanterna segue o boneco
+            light.position.set(meuBoneco.position.x, 2, meuBoneco.position.z);
+        } else {
+            // Rotação no menu
+            meuBoneco.rotation.y += 0.01;
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    animate();
+</script>
